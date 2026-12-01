@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12171c"><title>Pedidos</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#12171c;--card:#1b2229;--fg:#f2f5f7;--mu:#8a96a0;--ac:#2fd06f;--ln:#2a343d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;padding:env(safe-area-inset-top) 14px 90px}
+h1{font-size:20px;margin:16px 0 12px}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px;margin-bottom:8px}
+.row .t{flex:1;min-width:0}.row .t b{display:block;overflow-wrap:anywhere}.mu{color:var(--mu);font-size:14px}
+.th{width:52px;height:52px;border-radius:10px;background:#2a343d center/cover;flex:none;display:grid;place-items:center;font-size:12px;color:var(--mu)}
+input,textarea,select{width:100%;background:var(--card);color:var(--fg);border:1px solid var(--ln);border-radius:10px;padding:10px;font:inherit}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--ac)}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--ln);color:var(--fg)}
+button.p{background:var(--ac);color:#06210f;font-weight:700}
+.q{display:flex;align-items:center;gap:8px}.q button{width:40px;height:40px;padding:0;font-size:20px}.q span{min-width:24px;text-align:center}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.chips{display:flex;gap:8px;margin:10px 0}.chips button.on{background:var(--ac);color:#06210f}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border-radius:0;background:none;padding:16px}nav button.on{color:var(--ac);font-weight:700}
+.tot{font-size:22px;font-weight:700;text-align:right;margin:10px 0}
+#m{position:fixed;inset:0;background:#000d;display:none;flex-direction:column;align-items:center;gap:10px;padding:14px;overflow:auto}
+#m img{max-width:100%;border-radius:10px}.hide{display:none!important}
+</style></head><body>
+<div id="app"></div>
+<nav><button id="n0">Pedido</button><button id="n1">Catálogo</button></nav>
+<div id="m"><img id="pv" alt="Vista previa del pedido"><div class="q"><button class="p" id="sh" style="width:auto;padding:10px 18px">Compartir</button><button id="dl" style="width:auto;padding:10px 18px">Descargar</button><button id="cl" style="width:auto;padding:10px 18px">Cerrar</button></div></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=n=>'$ '+n.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const DEF={shop:'Mi negocio',style:'oscuro',cat:[{id:1,n:'Pan',p:7000,img:''},{id:2,n:'Empanadas de pollo x 6 unidades',p:16000,img:''}]};
+let S;try{S=JSON.parse(localStorage.getItem('ped'))||DEF}catch(e){S=DEF}
+let O={cli:'',q:{},env:0,desc:0},tab=0,blob=null;
+const save=()=>{try{localStorage.setItem('ped',JSON.stringify(S))}catch(e){}};
+const THEMES={oscuro:{bg:'#12171c',fg:'#ffffff',mu:'#8a96a0',ac:'#2fd06f',ln:'#333c44'},claro:{bg:'#fbf8f3',fg:'#1d1d1b',mu:'#7a746b',ac:'#c2410c',ln:'#ddd5c8'},verde:{bg:'#0f3d2e',fg:'#f4f1e4',mu:'#9fc2b0',ac:'#f2c14e',ln:'#2b6650'}};
+const num=v=>parseFloat(String(v).replace(',','.'))||0;
+const sub=()=>S.cat.reduce((a,c)=>a+(O.q[c.id]||0)*c.p,0),total=()=>sub()+O.env-O.desc;
+
+function view(){
+  $('#n0').className=tab==0?'on':'';$('#n1').className=tab==1?'on':'';
+  const a=$('#app');
+  if(tab==0){
+    a.innerHTML=`<h1>Nuevo pedido</h1><input id="cli" placeholder="Cliente (opcional)" value="${esc(O.cli)}">
+    <div style="height:10px"></div>`+S.cat.map(c=>`<div class="row"><div class="th" style="${c.img?`background-image:url(${c.img})`:''}">${c.img?'':'sin foto'}</div><div class="t"><b>${esc(c.n)}</b><span class="mu">${money(c.p)}</span></div><div class="q"><button data-m="${c.id}" aria-label="Quitar">−</button><span>${O.q[c.id]||0}</span><button data-a="${c.id}" aria-label="Agregar">+</button></div></div>`).join('')+
+    (S.cat.length?'':'<p class="mu">El catálogo está vacío. Cargalo en la pestaña Catálogo.</p>')+
+    `<div class="g"><label class="mu">Envío<input id="env" inputmode="decimal" value="${O.env||''}"></label><label class="mu">Descuento<input id="desc" inputmode="decimal" value="${O.desc||''}"></label></div>
+    <div class="tot" id="tt">Total ${money(total())}</div>
+    <div class="chips">${Object.keys(THEMES).map(k=>`<button data-s="${k}" class="${S.style==k?'on':''}">${k}</button>`).join('')}</div>
+    <button class="p" id="mk" style="width:100%;padding:14px">Crear imagen</button>
+    <button id="rs" style="width:100%;margin-top:8px">Vaciar pedido</button>`;
+    $('#cli').oninput=e=>O.cli=e.target.value;
+    $('#env').oninput=e=>{O.env=num(e.target.value);$('#tt').textContent='Total '+money(total())};
+    $('#desc').oninput=e=>{O.desc=num(e.target.value);$('#tt').textContent='Total '+money(total())};
+    a.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{O.q[b.dataset.a]=(O.q[b.dataset.a]||0)+1;view()});
+    a.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{O.q[b.dataset.m]=Math.max(0,(O.q[b.dataset.m]||0)-1);view()});
+    a.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.style=b.dataset.s;save();view()});
+    $('#rs').onclick=()=>{O={cli:'',q:{},env:0,desc:0};view()};
+    $('#mk').onclick=make;
+  }else{
+    a.innerHTML=`<h1>Catálogo</h1><input id="shop" placeholder="Nombre del negocio" value="${esc(S.shop)}"><div style="height:10px"></div>`+
+    S.cat.map(c=>`<div class="row" data-id="${c.id}"><label class="th" style="${c.img?`background-image:url(${c.img})`:''}">${c.img?'':'foto'}<input type="file" accept="image/*" class="hide" data-f="${c.id}"></label><div class="t"><input data-n="${c.id}" value="${esc(c.n)}" aria-label="Nombre"><input data-p="${c.id}" inputmode="decimal" value="${c.p}" aria-label="Precio" style="margin-top:6px"></div><button data-x="${c.id}" aria-label="Borrar">✕</button></div>`).join('')+
+    `<button class="p" id="add" style="width:100%">Agregar producto</button>
+    <h1>Importar desde WhatsApp</h1><p class="mu">Copiá el texto de tu catálogo o lista de precios y pegalo acá: una línea por producto, con el precio al final (ej: <i>Pan 7000</i>).</p>
+    <textarea id="txt" rows="5" placeholder="Pan - $7.000&#10;Empanadas de pollo x 6 - $16.000"></textarea>
+    <div class="g"><button id="imp">Importar texto</button><button id="rep">Reemplazar todo</button></div>
+    <h1>Copia de seguridad</h1><div class="g"><button id="ex">Exportar</button><label><button style="width:100%" onclick="this.nextElementSibling.click()">Importar</button><input type="file" id="jf" accept=".json" class="hide"></label></div>`;
+    $('#shop').oninput=e=>{S.shop=e.target.value;save()};
+    a.querySelectorAll('[data-n]').forEach(i=>i.oninput=()=>{S.cat.find(c=>c.id==i.dataset.n).n=i.value;save()});
+    a.querySelectorAll('[data-p]').forEach(i=>i.oninput=()=>{S.cat.find(c=>c.id==i.dataset.p).p=num(i.value);save()});
+    a.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{S.cat=S.cat.filter(c=>c.id!=b.dataset.x);save();view()});
+    a.querySelectorAll('[data-f]').forEach(i=>i.onchange=async()=>{if(!i.files[0])return;S.cat.find(c=>c.id==i.dataset.f).img=await thumb(i.files[0]);save();view()});
+    $('#add').onclick=()=>{S.cat.push({id:Date.now(),n:'Nuevo producto',p:0,img:''});save();view()};
+    const imp=rep=>{const l=$('#txt').value.split('\n').map(parse).filter(Boolean);if(rep)S.cat=[];l.forEach((x,i)=>S.cat.push({id:Date.now()+i,...x,img:''}));save();view()};
+    $('#imp').onclick=()=>imp(0);$('#rep').onclick=()=>confirm('¿Reemplazar todo el catálogo?')&&imp(1);
+    $('#ex').onclick=()=>dl(new Blob([JSON.stringify(S)],{type:'application/json'}),'catalogo.json');
+    $('#jf').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.cat){S=d;save();view()}}catch(x){alert('Archivo inválido')}};
+  }
+}
+function parse(l){
+  l=l.replace(/[*_~]/g,'').trim();const m=l.match(/(\d[\d.,]*)\D*$/);if(!m)return null;
+  let s=m[1].replace(/[.,]$/,'');s=/[.,]\d{1,2}$/.test(s)&&!/^\d{1,3}([.,]\d{3})+$/.test(s)?s.replace(/\.(?=.*[.,])/g,'').replace(',','.'):s.replace(/[.,]/g,'');
+  const n=l.slice(0,m.index).replace(/[\s\-–:$=]+$/,'').trim();return n&&num(s)?{n,p:num(s)}:null;
+}
+function thumb(f){return new Promise(r=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d'),s=Math.min(i.width,i.height);x.drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,160,160);r(c.toDataURL('image/jpeg',.7))};i.src=URL.createObjectURL(f)})}
+const load=u=>new Promise(r=>{if(!u)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u});
+function rr(x,a,b,w,h,r){x.beginPath();x.roundRect(a,b,w,h,r);}
+function wrap(x,t,w){const out=[];let l='';t.split(' ').forEach(p=>{if(x.measureText(l+' '+p).width>w&&l){out.push(l);l=p}else l=l?l+' '+p:p});out.push(l);return out}
+
+async function make(){
+  const items=S.cat.filter(c=>O.q[c.id]);if(!items.length)return alert('Agregá al menos un producto');
+  const T=THEMES[S.style],W=900,P=48,RH=150,imgs=await Promise.all(items.map(c=>load(c.img)));
+  const H=P+170+items.length*RH+(O.env?60:0)+(O.desc?60:0)+210;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  const F='system-ui,-apple-system,Roboto,sans-serif';
+  x.fillStyle=T.bg;x.fillRect(0,0,W,H);
+  x.textBaseline='alphabetic';x.fillStyle=T.fg;x.font=`700 44px ${F}`;x.textAlign='left';x.fillText(S.shop||'Pedido',P,P+44);
+  x.fillStyle=T.mu;x.font=`28px ${F}`;x.fillText((O.cli?'Pedido de '+O.cli+' · ':'')+new Date().toLocaleDateString('es-AR'),P,P+90);
+  let y=P+140;x.strokeStyle=T.ln;x.lineWidth=2;x.setLineDash([6,8]);x.beginPath();x.moveTo(P,y);x.lineTo(W-P,y);x.stroke();y+=20;
+  items.forEach((c,i)=>{
+    const q=O.q[c.id];x.save();rr(x,P,y+14,110,110,18);x.clip();
+    if(imgs[i])x.drawImage(imgs[i],P,y+14,110,110);else{x.fillStyle=T.ln;x.fillRect(P,y+14,110,110);x.fillStyle=T.mu;x.font=`700 48px ${F}`;x.textAlign='center';x.fillText(c.n[0].toUpperCase(),P+55,y+90)}
+    x.restore();x.textAlign='left';x.fillStyle=T.fg;x.font=`600 34px ${F}`;
+    const ls=wrap(x,c.n,470).slice(0,2);ls.forEach((t,k)=>x.fillText(t,P+140,y+52+k*40));
+    x.fillStyle=T.mu;x.font=`28px ${F}`;x.fillText('Cantidad: '+q,P+140,y+52+ls.length*40);
+    x.textAlign='right';x.fillStyle=T.fg;x.font=`600 34px ${F}`;x.fillText(money(c.p*q),W-P,y+70);
+    if(q>1){x.fillStyle=T.mu;x.font=`24px ${F}`;x.fillText(q+' × '+money(c.p),W-P,y+106)}
+    y+=RH;
+  });
+  x.setLineDash([6,8]);x.beginPath();x.moveTo(P,y);x.lineTo(W-P,y);x.stroke();x.setLineDash([]);y+=20;
+  const line=(l,v,col)=>{y+=50;x.textAlign='left';x.fillStyle=col||T.mu;x.font=`32px ${F}`;x.fillText(l,P,y);x.textAlign='right';x.fillText(v,W-P,y);y+=10};
+  line('Subtotal',money(sub()));if(O.env)line('Envío',money(O.env));if(O.desc)line('Descuento','− '+money(O.desc),T.ac);
+  y+=60;x.fillStyle=T.fg;x.textAlign='left';x.font=`700 44px ${F}`;x.fillText('Total',P,y);x.textAlign='right';x.fillStyle=T.ac;x.fillText(money(total()),W-P,y);
+  cv.toBlob(b=>{blob=b;$('#pv').src=URL.createObjectURL(b);$('#m').style.display='flex'},'image/png');
+}
+function dl(b,name){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
+$('#cl').onclick=()=>$('#m').style.display='none';
+$('#dl').onclick=()=>dl(blob,'pedido.png');
+$('#sh').onclick=async()=>{const f=new File([blob],'pedido.png',{type:'image/png'});try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else dl(blob,'pedido.png')}catch(e){}};
+$('#n0').onclick=()=>{tab=0;view()};$('#n1').onclick=()=>{tab=1;view()};
+view();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script></body></html>
